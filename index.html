@@ -119,8 +119,8 @@ tr:last-child td{border-bottom:0}
 </div>
 
 <script>
-const SHEET_ID="17xsZ2-UwoC7xc0AsKDEnIrDF7PxvSTlWPOTPtSLVLUM",GID="27144862",REFRESH_MS=60000;
-const PUB_URL="https://docs.google.com/spreadsheets/d/e/2PACX-.../pub?gid=...&output=csv";
+const SHEET_ID="1rhOpH7rdMtjMfymhvwmED3g12osvh3ZkVFzbTtAj7eE",GID="0",REFRESH_MS=60000;
+const PUB_URL=""; // opsional tapi paling andal: tempel link CSV dari File > Bagikan > Publikasikan ke web
 const SRC=PUB_URL||`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=0&gid=${GID}`;
 const T=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -140,22 +140,21 @@ const id=n=>n==null?"–":Math.round(n).toLocaleString("id-ID");
 // --- Baca spreadsheet (format Indonesia: titik = ribuan, koma = desimal)
 function csv(t){const o=[];let r=[],c="",q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch=='"'){if(t[i+1]=='"'){c+='"';i++}else q=false}else c+=ch}else if(ch=='"')q=true;else if(ch==","){r.push(c);c=""}else if(ch=="\n"||ch=="\r"){if(ch=="\r"&&t[i+1]=="\n")i++;r.push(c);o.push(r);r=[];c=""}else c+=ch}if(c||r.length){r.push(c);o.push(r)}return o}
 const num=s=>{if(s==null)return null;s=String(s).trim();if(!s||s[0]=="#")return null;s=s.replace(/[%\s]/g,"").replace(/\./g,"").replace(",",".");const n=parseFloat(s);return isNaN(n)?null:n};
+// Kolom sheet "Final SID" (A=0): B No, C Nama, J UPT, K % UPT, L MTD, M Capaian, N Sales LY, O Growth, P Proteksi, Q % Proteksi, R New member, S Instan upgrade
+const COL={no:1,name:2,upt:9,uc:10,mtd:11,cap:12,ly:13,gr:14,pr:15,pp:16,nm:17,iu:18};
 function parse(R){
- const L=R.map(r=>r.map(c=>c.trim().toLowerCase()));
- const hr=L.findIndex(r=>r.some(c=>c.includes("new member"))&&r.some(c=>c.includes("instan")));
- if(hr<0)throw new Error("header tabel tidak terbaca dari gviz, isi PUB_URL dengan link Publikasikan ke web");
- const h=L[hr],last=f=>{for(let i=h.length-1;i>=0;i--)if(f(h[i]))return i;return -1};
- const C={no:last(c=>c==="no"),name:last(c=>c.startsWith("name")),mtd:last(c=>c==="mtd"||c==="mtd value"),cap:last(c=>c.includes("colour")),ly:last(c=>/\bly\b/.test(c)),gr:last(c=>c.includes("growth")),pr:last(c=>c==="proteksi"),pp:last(c=>c.includes("% proteksi")),nm:last(c=>c.includes("new member")),iu:last(c=>c.includes("instan"))};
- const miss=Object.keys(C).filter(k=>C[k]<0);if(miss.length)throw new Error("kolom tidak ditemukan: "+miss.join(", "));
  const rows=[];let prev=0;
- for(let i=hr+1;i<R.length;i++){const r=R[i],no=parseInt(r[C.no]),name=(r[C.name]||"").trim();
-  if(!(no>0)||!name)continue;if(prev&&no<=prev)break;prev=no;
-  const mtd=num(r[C.mtd]);if(name==="0"||mtd==null)continue;
-  const ly=num(r[C.ly]);let g=num(r[C.gr]);if(!ly)g=null;
-  rows.push({name,mtd,cap:num(r[C.cap]),ly,growth:g,upt:num(r[C.mtd-2]),uc:num(r[C.mtd-1]),prot:num(r[C.pr]),pp:num(r[C.pp]),nm:num(r[C.nm]),iu:num(r[C.iu])});}
- let sum={};const sr=R.findIndex(r=>r.some(c=>/s\/d/.test(c)));
- if(sr>=0){const cells=R[sr].map(c=>c.trim());const pi=cells.findIndex(c=>/s\/d/.test(c));sum.periode=cells[pi];
-  const v=cells.slice(pi+1).filter(Boolean).slice(-5);if(v.length===5)sum={...sum,total:num(v[0]),prot:v[1],pp:v[2],nm:num(v[3]),iu:num(v[4])};}
+ for(const r of R){
+  const no=parseInt(r[COL.no]),name=(r[COL.name]||"").trim();
+  if(!(no>0)||!name||/s\/d/.test(name))continue;
+  if(prev&&no<=prev)break;prev=no;
+  const mtd=num(r[COL.mtd]);if(mtd==null)continue;
+  const ly=num(r[COL.ly]);
+  rows.push({name,mtd,cap:num(r[COL.cap]),ly,growth:ly?num(r[COL.gr]):null,upt:num(r[COL.upt]),uc:num(r[COL.uc]),prot:num(r[COL.pr]),pp:num(r[COL.pp]),nm:num(r[COL.nm]),iu:num(r[COL.iu])});
+ }
+ if(!rows.length)throw new Error("tabel tidak terbaca, cek kolom di COL atau pakai link Publikasikan ke web");
+ let sum={};const s=R.find(r=>/s\/d/.test(r[COL.name]||""));
+ if(s)sum={periode:s[COL.name].trim(),total:num(s[COL.mtd]),prot:(s[COL.pr]||"").trim(),pp:(s[COL.pp]||"").trim(),nm:num(s[COL.nm]),iu:num(s[COL.iu])};
  return{rows,sum};
 }
 
