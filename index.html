@@ -39,7 +39,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .badge{display:inline-block;border-radius:6px;padding:3px 10px;font-size:11px;font-weight:700;color:#fff}
 .pc .badge{background:rgba(255,255,255,.25)}
 .av{border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;flex:none}
-.av{position:relative;overflow:hidden}.av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.av{position:relative;overflow:hidden}.av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.av.ed{cursor:pointer}.av.ed:hover{outline:2px dashed #fff;outline-offset:2px}
 .av.lg{width:62px;height:62px;font-size:20px;border:3px solid #fff}
 .av.sm{width:28px;height:28px;font-size:10px}
 .tools{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
@@ -76,7 +76,7 @@ tr:last-child td{border-bottom:0}
 <div class="wrap">
 <header>
   <div><h1>Dashboard Sales MTD</h1><div class="sub" id="per">Memuat data…</div></div>
-  <div style="text-align:right"><button class="pill" id="theme">Ganti tema</button> <button class="pill" id="reload">Muat ulang</button><div class="sub" id="stat" style="margin-top:4px"></div></div>
+  <div style="text-align:right"><button class="pill" id="theme">Ganti tema</button> <button class="pill" id="reload">Muat ulang</button> <button class="pill" id="editBtn">Edit foto</button> <button class="pill" id="outBtn" hidden>Hapus token</button><div class="sub" id="stat" style="margin-top:4px"></div></div>
 </header>
 
 <div id="err" class="err" role="alert" hidden></div>
@@ -91,7 +91,7 @@ tr:last-child td{border-bottom:0}
 
 <section class="best">
   <h2>Best Sales</h2>
-  <p>Sales dengan capaian di atas 100% (kategori biru).</p>
+  <p>Sales dengan capaian di atas 100% (kategori biru). <span id="hint"></span></p>
   <div class="podium" id="podium"></div>
 </section>
 
@@ -131,7 +131,9 @@ const ini=n=>n.split(" ").slice(0,2).map(w=>w[0]).join("").toUpperCase();
 const PHOTO_DIR="foto/",EXT=["jpg","jpeg","png","webp"]; // taruh foto di folder foto/ dengan nama: nama_sales.jpg (huruf kecil, spasi jadi _)
 const pk=n=>n.toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"");
 function nextExt(im){const i=+im.dataset.i+1;if(i<EXT.length){im.dataset.i=i;im.src=PHOTO_DIR+im.dataset.k+"."+EXT[i]}else im.remove()}
-const av=(n,c)=>{const k=pk(n);return `<div class="av ${c}" style="background:${PAL[n.length%PAL.length]}">${esc(ini(n))}<img data-k="${k}" data-i="0" src="${PHOTO_DIR}${k}.${EXT[0]}" alt="" onerror="nextExt(this)"></div>`};
+let editing=false;const local={};
+const av=(n,c)=>{const k=pk(n),ed=editing?` ed" tabindex="0" role="button" title="Ganti foto" data-k="${k}`:"";
+ return `<div class="av ${c}${ed}" style="background:${PAL[n.length%PAL.length]}">${esc(ini(n))}<img data-k="${k}" data-i="0" src="${local[k]||PHOTO_DIR+k+"."+EXT[0]}" alt="" onerror="nextExt(this)"></div>`};
 const pc=v=>v==null?"–":v.toFixed(1).replace(".",",")+"%";
 const gr=g=>g==null?"–":`<span class="${g>=0?"up":"down"}">${g>=0?"+":""}${pc(g)}</span>`;
 const bd=c=>c==null?"–":`<span class="badge" style="background:var(--${cat(c)})">${pc(c)}</span>`;
@@ -206,6 +208,28 @@ async function load(){
 }
 T("reload").onclick=load;
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()});
+// --- Edit foto: hanya perangkat yang menyimpan token GitHub pemilik repo yang bisa mengganti foto
+const GH={get(){try{return JSON.parse(localStorage.getItem("gh")||"null")}catch(e){return null}},set(v){try{v?localStorage.setItem("gh",JSON.stringify(v)):localStorage.removeItem("gh")}catch(e){}}};
+const redraw=()=>{renderTop();draw()};
+function setEdit(on){editing=on;T("editBtn").textContent=on?"Selesai edit":"Edit foto";T("outBtn").hidden=!on;T("hint").textContent=on?"Klik foto atau inisial untuk mengganti foto.":"";redraw()}
+T("editBtn").onclick=()=>{if(editing){setEdit(false);return}
+ let g=GH.get();
+ if(!g){const repo=prompt("Nama repo GitHub, contoh: namakamu/dashboard-sales");if(!repo)return;const tok=prompt("Tempel token GitHub (izin Contents: Read and write, khusus repo ini)");if(!tok)return;g={repo:repo.trim(),tok:tok.trim()};GH.set(g)}
+ setEdit(true)};
+T("outBtn").onclick=()=>{GH.set(null);setEdit(false);alert("Token dihapus dari browser ini.")};
+let pend=null;const fi=document.createElement("input");fi.type="file";fi.accept="image/*";fi.hidden=true;document.body.appendChild(fi);
+document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest(".av.ed");if(a){pend=a.dataset.k;fi.value="";fi.click()}});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"){const a=e.target.closest&&e.target.closest(".av.ed");if(a)a.click()}});
+fi.onchange=async()=>{const f=fi.files[0],k=pend,g=GH.get();if(!f||!k||!g)return;
+ try{const b=await createImageBitmap(f),s=Math.min(b.width,b.height),c=document.createElement("canvas");c.width=c.height=256;
+  c.getContext("2d").drawImage(b,(b.width-s)/2,(b.height-s)/2,s,s,0,0,256,256);
+  const url=c.toDataURL("image/jpeg",.85),content=url.split(",")[1];
+  const api=`https://api.github.com/repos/${g.repo}/contents/foto/${k}.jpg`,H={Authorization:"Bearer "+g.tok,Accept:"application/vnd.github+json"};
+  let sha;const r0=await fetch(api,{headers:H});if(r0.ok)sha=(await r0.json()).sha;else if(r0.status!==404)throw new Error("GitHub "+r0.status+", cek token dan nama repo");
+  const r=await fetch(api,{method:"PUT",headers:{...H,"Content-Type":"application/json"},body:JSON.stringify({message:"Ganti foto "+k,content,sha})});
+  if(!r.ok)throw new Error("GitHub "+r.status+", cek izin token");
+  local[k]=url;redraw();T("stat").textContent="Foto tersimpan. Pengunjung lain melihatnya setelah GitHub Pages diperbarui (1-2 menit).";
+ }catch(err){alert("Foto gagal disimpan: "+(err&&err.message||err))}};
 drawChips();draw();load();setInterval(load,REFRESH_MS);
 </script>
 </body>
