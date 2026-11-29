@@ -120,7 +120,7 @@ tr:last-child td{border-bottom:0}
 
 <script>
 const SHEET_ID="17xsZ2-UwoC7xc0AsKDEnIrDF7PxvSTlWPOTPtSLVLUM",GID="27144862",REFRESH_MS=60000;
-const PUB_URL=""; // opsional tapi paling andal: tempel link CSV dari File > Bagikan > Publikasikan ke web
+const PUB_URL="https://docs.google.com/spreadsheets/d/e/2PACX-.../pub?gid=...&output=csv";
 const SRC=PUB_URL||`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=0&gid=${GID}`;
 const T=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
