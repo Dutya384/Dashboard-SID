@@ -119,9 +119,9 @@ tr:last-child td{border-bottom:0}
 </div>
 
 <script>
-const SHEET_ID="1rhOpH7rdMtjMfymhvwmED3g12osvh3ZkVFzbTtAj7eE",GID="0",REFRESH_MS=60000;
+const SHEET_ID="1rhOpH7rdMtjMfymhvwmED3g12osvh3ZkVFzbTtAj7eE",SHEET_NAME="Sheet1",REFRESH_MS=60000;
 const PUB_URL=""; // opsional tapi paling andal: tempel link CSV dari File > Bagikan > Publikasikan ke web
-const SRC=PUB_URL||`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=0&gid=${GID}`;
+const SRCS=PUB_URL?[PUB_URL]:[`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=0&sheet=${encodeURIComponent(SHEET_NAME)}`,`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=0&gid=0`,`https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=0`];
 const T=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const rp=n=>"Rp "+Math.round(n).toLocaleString("id-ID");
@@ -189,16 +189,19 @@ T("theme").onclick=()=>{const r=document.documentElement;const d=r.dataset.theme
 
 // --- Sinkronisasi real time
 function err(m){const e=T("err");e.hidden=!m;e.textContent=m||""}
+// Data cadangan (snapshot 28 Nov 2026): dipakai hanya jika sambungan ke spreadsheet gagal
+const FALLBACK=[["WIDA WIDIANINGSIH",137657023,111.9,100157968,3,78.2,19,146.0,31],["RULI SAPARINDA",130669549,106.2,117137787,3,78.6,14,107.6,21],["HAMDAN NUGRAHA",126238891,102.6,98191297,3,80.3,14,107.6,12],["PIRMAN GUMELAR",125920548,102.3,114823739,3,84.0,11,84.5,26],["MUHAMMAD ILHAM MAULANA",124219829,101.0,104225835,5,123.4,20,153.7,17],["MUHAMAD SAMSUL MUARIP",119045401,96.7,87830742,3,82.9,15,115.3,28],["CECEP TEGUH FAJAR SIDIQ",114548818,93.1,124383865,3,80.8,13,99.9,23],["FAHMI",113466584,92.2,109565181,4,89.9,22,169.0,33],["AEP SAEPUDIN",111603085,90.7,119783205,4,90.3,9,69.2,20],["RAHMAN WARDIMAN",110320754,89.7,119705188,2,48.2,3,80.7,7],["PRIATNA",107266840,87.2,122231948,2,46.7,4,107.6,14],["YULIA SARI",105881073,86.1,0,3,70.1,11,84.5,19],["ARIF RAHMAT FAUZI",104853222,85.2,79472112,3,75.2,16,122.9,18],["DEDE HERI HERDIANA",103771377,84.3,107725711,4,90.1,13,99.9,17],["SEPTIAN NUGRAHA",101969966,82.9,116790022,3,68.6,18,138.3,24],["INDRA MAULANA YUSUF",100833652,81.9,99662212,4,92.7,14,107.6,14],["RAMA ADHITYA YULIASWARA",100686951,81.8,80427555,3,73.8,10,76.8,20],["ASEP YULI MULYANA",97348252,79.1,74091640,2,45.0,1,26.9,null],["RISNA SULASTRI",93898643,76.3,13292608,3,64.8,9,69.2,13],["RISMAN IMAN MUTAQIN",89750224,72.9,99641885,3,86.0,10,76.8,29],["PEBIYANTI",85601498,69.6,106353769,3,76.0,7,53.8,14],["AJI ALAMANDA",84599052,68.8,0,3,87.0,10,76.8,12],["LEA INDRIYANTI",74986944,60.9,0,3,71.1,4,30.7,8],["ROMY GUNAWAN HERMAN",72062786,58.6,130430750,3,73.0,7,53.8,11]];
+function useFallback(){rows=FALLBACK.map(d=>({name:d[0],mtd:d[1],cap:d[2],ly:d[3],growth:d[3]?(d[1]/d[3]-1)*100:null,upt:d[4],uc:d[5],prot:d[6],pp:d[7],nm:d[8],iu:null}));sum={periode:"01 Nov s/d 28 Nov 26",total:3072440529,prot:"394",pp:"88,1%",nm:580,iu:37}}
+async function fetchSheet(){const errs=[];
+ for(const u of SRCS){try{const res=await fetch(u+"&_="+Date.now(),{cache:"no-store"});if(!res.ok)throw new Error("HTTP "+res.status);const t=await res.text();if(t.trim().startsWith("<"))throw new Error("belum dibagikan");return parse(csv(t))}
+ catch(e){errs.push((u.includes("gviz")?"gviz":u.includes("export")?"export":"pub")+" "+e.message)}}
+ throw new Error(errs.join("; "))}
 async function load(){
  const b=T("reload");b.disabled=true;
  try{
-  const res=await fetch(SRC+"&_="+Date.now(),{cache:"no-store"});
-  if(!res.ok)throw new Error("HTTP "+res.status);
-  const t=await res.text();
-  if(t.trim().startsWith("<"))throw new Error("spreadsheet belum dibagikan");
-  const p=parse(csv(t));rows=p.rows;sum=p.sum;loaded=true;err("");renderTop();draw();
+  const p=await fetchSheet();rows=p.rows;sum=p.sum;loaded=true;err("");renderTop();draw();
   T("stat").textContent="Diperbarui "+new Date().toLocaleTimeString("id-ID")+", otomatis tiap "+REFRESH_MS/1000+" detik";
- }catch(e){err("Gagal memuat spreadsheet ("+e.message+"). Cek bahwa sheet dibagikan ke \"Siapa saja yang memiliki link\" dan buka file ini lewat browser, bukan di dalam claude.ai.");loaded=true;draw()}
+ }catch(e){err("Gagal memuat spreadsheet ("+e.message+"). Cek bahwa sheet dibagikan ke \"Siapa saja yang memiliki link\" dan buka file ini lewat browser, bukan di dalam claude.ai.");loaded=true;if(!rows.length){useFallback();renderTop();T("stat").textContent="Menampilkan data cadangan per 28 Nov, belum tersambung ke spreadsheet"}draw()}
  finally{b.disabled=false}
 }
 T("reload").onclick=load;
