@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dashboard Sales MTD</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f1f2f6;--card:#fff;--ink:#141a33;--mute:#6b7186;--line:#e4e6ee;--blue:#1f6fe5;--green:#18a058;--amber:#f0b100;--pink:#d6338f;--hero:linear-gradient(135deg,#1c6be0,#0e3f9e);--dark:#141a33;--darkink:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1222;--card:#171c32;--ink:#eef0f8;--mute:#98a0bb;--line:#262c47;--dark:#eef0f8;--darkink:#141a33}}
+:root[data-theme="dark"]{--bg:#0e1222;--card:#171c32;--ink:#eef0f8;--mute:#98a0bb;--line:#262c47;--dark:#eef0f8;--darkink:#141a33}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 "Plus Jakarta Sans",system-ui,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 40px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:16px}
+h1{margin:0;font-size:24px;font-weight:800}
+.sub{color:var(--mute);font-size:12px}
+button{font:inherit;cursor:pointer;color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.pill{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:12px;font-weight:600}
+.kpis{display:grid;grid-template-columns:1.4fr repeat(4,1fr);gap:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.kpi small{display:block;color:var(--mute);font-size:11px;margin-bottom:6px}
+.kpi b{font-size:20px;font-weight:800}
+.kpi.main{background:var(--blue);border-color:var(--blue);color:#fff}
+.kpi.main small{color:#d6e5ff}.kpi.main b{font-size:24px}
+.kpi.top{margin-top:12px;max-width:260px}
+.best{margin-top:16px;background:var(--hero);border-radius:20px;padding:18px;color:#fff}
+.best h2{margin:0;font-size:17px;font-weight:800}
+.best p{margin:2px 0 14px;font-size:12px;color:#cfe0ff}
+.podium{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.pc{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:14px;padding:12px 8px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px}
+.pc .rk{align-self:flex-start;font-weight:800;font-size:13px}
+.pc .nm{font-size:12px;font-weight:700;min-height:34px;display:flex;align-items:center;text-transform:uppercase}
+.pc .val{font-size:13px;font-weight:700}
+.badge{display:inline-block;border-radius:6px;padding:3px 10px;font-size:11px;font-weight:700;color:#fff}
+.pc .badge{background:rgba(255,255,255,.25)}
+.av{border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;flex:none}
+.av{position:relative;overflow:hidden}.av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.av.lg{width:62px;height:62px;font-size:20px;border:3px solid #fff}
+.av.sm{width:28px;height:28px;font-size:10px}
+.tools{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.tools input,.tools select{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:13px}
+.tools input{flex:1;min-width:160px}
+.seg{display:flex;gap:6px}
+.seg button{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:13px;font-weight:600}
+.seg button[aria-pressed="true"]{background:#141a33;color:#ffd9a8;border-color:#141a33}
+.chips{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px}
+.chip[aria-pressed="true"]{background:var(--dark);color:var(--darkink);border-color:var(--dark)}
+.dot{width:8px;height:8px;border-radius:50%}
+.scroll{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px}
+table{width:100%;border-collapse:collapse;min-width:900px}
+th{font-size:11px;color:var(--mute);font-weight:600;text-align:right;padding:10px 12px;border-bottom:1px solid var(--line)}
+td{padding:10px 12px;text-align:right;border-bottom:1px solid var(--line);font-size:13px;white-space:nowrap}
+th:nth-child(2),td:nth-child(2){text-align:left}
+th:first-child,td:first-child{text-align:left}
+td.n{display:flex;align-items:center;gap:10px;font-weight:700}
+tr:last-child td{border-bottom:0}
+.up{color:var(--green);font-weight:600}.down{color:var(--pink);font-weight:600}
+.cards{display:none;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.cards.on{display:grid}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card .h{display:flex;gap:10px;align-items:center;font-weight:700;margin-bottom:10px}
+.card dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:4px 8px;font-size:12px}
+.card dt{color:var(--mute)}.card dd{margin:0;text-align:right;font-weight:600}
+.err{background:#fde8e8;color:#8a1c1c;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px}
+.empty{padding:24px;text-align:center;color:var(--mute)}
+@media(max-width:860px){.kpis{grid-template-columns:1fr 1fr}.kpi.main{grid-column:1/-1}.podium{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div><h1>Dashboard Sales MTD</h1><div class="sub" id="per">Memuat data…</div></div>
+  <div style="text-align:right"><button class="pill" id="theme">Ganti tema</button> <button class="pill" id="reload">Muat ulang</button><div class="sub" id="stat" style="margin-top:4px"></div></div>
+</header>
+
+<div id="err" class="err" role="alert" hidden></div>
+<section class="kpis">
+  <div class="kpi main"><small>Total penjualan MTD</small><b id="kTotal"></b></div>
+  <div class="kpi"><small>Sales tercapai target</small><b id="kHit"></b></div>
+  <div class="kpi"><small>Proteksi (% capaian)</small><b id="kProt">–</b></div>
+  <div class="kpi"><small>New member</small><b id="kNew">–</b></div>
+  <div class="kpi"><small>Instan upgrade</small><b id="kIU">–</b></div>
+</section>
+<div class="kpi top"><small>Total 15 sales teratas</small><b id="kTop"></b></div>
+
+<section class="best">
+  <h2>Best Sales</h2>
+  <p>Sales dengan capaian di atas 100% (kategori biru).</p>
+  <div class="podium" id="podium"></div>
+</section>
+
+<div class="tools">
+  <input id="q" type="search" placeholder="Cari nama sales..." aria-label="Cari nama sales">
+  <select id="sort" aria-label="Urutkan">
+    <option value="mtd">Urut: Nilai MTD</option>
+    <option value="cap">Urut: Capaian</option>
+    <option value="growth">Urut: Growth</option>
+    <option value="prot">Urut: % Proteksi</option>
+    <option value="nm">Urut: New member</option>
+    <option value="uc">Urut: Pencapaian UPT</option>
+  </select>
+  <div class="seg"><button id="vT" aria-pressed="true">Tabel</button><button id="vK" aria-pressed="false">Kartu</button></div>
+</div>
+<div class="chips" id="chips"></div>
+
+<div class="scroll" id="tableBox">
+  <table>
+    <thead><tr><th>No</th><th>Nama</th><th>MTD Value</th><th>Capaian</th><th>Sales LY</th><th>Growth</th><th>Proteksi</th><th>% Proteksi</th><th>New member</th><th>UPT</th><th>% UPT</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</div>
+<div class="cards" id="cards"></div>
+</div>
+
+<script>
+const SHEET_ID="17xsZ2-UwoC7xc0AsKDEnIrDF7PxvSTlWPOTPtSLVLUM",GID="27144862",REFRESH_MS=60000;
+const PUB_URL=""; // opsional tapi paling andal: tempel link CSV dari File > Bagikan > Publikasikan ke web
+const SRC=PUB_URL||`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=0&gid=${GID}`;
+const T=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rp=n=>"Rp "+Math.round(n).toLocaleString("id-ID");
+const cat=c=>c>=100?"blue":c>=95?"green":c>=90?"amber":"pink";
+const PAL=["#e0457b","#3b82f6","#10a37f","#e08a00","#7c5cd6","#0ea5b7"];
+const ini=n=>n.split(" ").slice(0,2).map(w=>w[0]).join("").toUpperCase();
+const PHOTO_DIR="foto/",EXT=["jpg","jpeg","png","webp"]; // taruh foto di folder foto/ dengan nama: nama_sales.jpg (huruf kecil, spasi jadi _)
+const pk=n=>n.toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"");
+function nextExt(im){const i=+im.dataset.i+1;if(i<EXT.length){im.dataset.i=i;im.src=PHOTO_DIR+im.dataset.k+"."+EXT[i]}else im.remove()}
+const av=(n,c)=>{const k=pk(n);return `<div class="av ${c}" style="background:${PAL[n.length%PAL.length]}">${esc(ini(n))}<img data-k="${k}" data-i="0" src="${PHOTO_DIR}${k}.${EXT[0]}" alt="" onerror="nextExt(this)"></div>`};
+const pc=v=>v==null?"–":v.toFixed(1).replace(".",",")+"%";
+const gr=g=>g==null?"–":`<span class="${g>=0?"up":"down"}">${g>=0?"+":""}${pc(g)}</span>`;
+const bd=c=>c==null?"–":`<span class="badge" style="background:var(--${cat(c)})">${pc(c)}</span>`;
+const id=n=>n==null?"–":Math.round(n).toLocaleString("id-ID");
+
+// --- Baca spreadsheet (format Indonesia: titik = ribuan, koma = desimal)
+function csv(t){const o=[];let r=[],c="",q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch=='"'){if(t[i+1]=='"'){c+='"';i++}else q=false}else c+=ch}else if(ch=='"')q=true;else if(ch==","){r.push(c);c=""}else if(ch=="\n"||ch=="\r"){if(ch=="\r"&&t[i+1]=="\n")i++;r.push(c);o.push(r);r=[];c=""}else c+=ch}if(c||r.length){r.push(c);o.push(r)}return o}
+const num=s=>{if(s==null)return null;s=String(s).trim();if(!s||s[0]=="#")return null;s=s.replace(/[%\s]/g,"").replace(/\./g,"").replace(",",".");const n=parseFloat(s);return isNaN(n)?null:n};
+function parse(R){
+ const L=R.map(r=>r.map(c=>c.trim().toLowerCase()));
+ const hr=L.findIndex(r=>r.some(c=>c.includes("new member"))&&r.some(c=>c.includes("instan")));
+ if(hr<0)throw new Error("header tabel tidak terbaca dari gviz, isi PUB_URL dengan link Publikasikan ke web");
+ const h=L[hr],last=f=>{for(let i=h.length-1;i>=0;i--)if(f(h[i]))return i;return -1};
+ const C={no:last(c=>c==="no"),name:last(c=>c.startsWith("name")),mtd:last(c=>c==="mtd"||c==="mtd value"),cap:last(c=>c.includes("colour")),ly:last(c=>/\bly\b/.test(c)),gr:last(c=>c.includes("growth")),pr:last(c=>c==="proteksi"),pp:last(c=>c.includes("% proteksi")),nm:last(c=>c.includes("new member")),iu:last(c=>c.includes("instan"))};
+ const miss=Object.keys(C).filter(k=>C[k]<0);if(miss.length)throw new Error("kolom tidak ditemukan: "+miss.join(", "));
+ const rows=[];let prev=0;
+ for(let i=hr+1;i<R.length;i++){const r=R[i],no=parseInt(r[C.no]),name=(r[C.name]||"").trim();
+  if(!(no>0)||!name)continue;if(prev&&no<=prev)break;prev=no;
+  const mtd=num(r[C.mtd]);if(name==="0"||mtd==null)continue;
+  const ly=num(r[C.ly]);let g=num(r[C.gr]);if(!ly)g=null;
+  rows.push({name,mtd,cap:num(r[C.cap]),ly,growth:g,upt:num(r[C.mtd-2]),uc:num(r[C.mtd-1]),prot:num(r[C.pr]),pp:num(r[C.pp]),nm:num(r[C.nm]),iu:num(r[C.iu])});}
+ let sum={};const sr=R.findIndex(r=>r.some(c=>/s\/d/.test(c)));
+ if(sr>=0){const cells=R[sr].map(c=>c.trim());const pi=cells.findIndex(c=>/s\/d/.test(c));sum.periode=cells[pi];
+  const v=cells.slice(pi+1).filter(Boolean).slice(-5);if(v.length===5)sum={...sum,total:num(v[0]),prot:v[1],pp:v[2],nm:num(v[3]),iu:num(v[4])};}
+ return{rows,sum};
+}
+
+// --- Tampilan
+let rows=[],sum={},loaded=false,filter="all";
+const FILTERS=[["all","Semua",null],["blue","≥100%","blue"],["green","95–99,9%","green"],["amber","90–94,9%","amber"],["pink","<90%","pink"]];
+function drawChips(){T("chips").innerHTML=FILTERS.map(f=>`<button class="chip" data-f="${f[0]}" aria-pressed="${filter===f[0]}">${f[2]?`<span class="dot" style="background:var(--${f[2]})"></span>`:""}${f[1]}</button>`).join("")}
+T("chips").onclick=e=>{const b=e.target.closest("button");if(!b)return;filter=b.dataset.f;drawChips();draw()};
+function renderTop(){
+ const by=[...rows].sort((a,b)=>b.mtd-a.mtd);
+ T("per").textContent="Periode "+(sum.periode||"");
+ T("kTotal").textContent=rp(sum.total??rows.reduce((s,r)=>s+r.mtd,0));
+ T("kHit").textContent=rows.filter(r=>r.cap>=100).length+" dari "+rows.length;
+ T("kProt").textContent=sum.prot!=null?`${sum.prot} (${sum.pp})`:rows.reduce((s,r)=>s+(r.prot||0),0);
+ T("kNew").textContent=sum.nm??rows.reduce((s,r)=>s+(r.nm||0),0);
+ T("kIU").textContent=sum.iu??rows.reduce((s,r)=>s+(r.iu||0),0);
+ T("kTop").textContent=rp(by.slice(0,15).reduce((s,r)=>s+r.mtd,0));
+ const b=by.filter(r=>r.cap>=100).slice(0,5);
+ T("podium").innerHTML=b.map((r,i)=>`<div class="pc"><span class="rk">#${i+1}</span>${av(r.name,"lg")}<span class="nm">${esc(r.name)}</span><span class="val">${rp(r.mtd)}</span><span class="badge">${pc(r.cap)}</span></div>`).join("")||"<div>Belum ada sales di atas 100%.</div>";
+}
+function draw(){
+ const q=T("q").value.toLowerCase(),k=T("sort").value,key={mtd:"mtd",cap:"cap",growth:"growth",prot:"pp",nm:"nm",uc:"uc"}[k],v=r=>r[key]==null?-1e12:r[key];
+ const list=rows.filter(r=>r.name.toLowerCase().includes(q)&&(filter==="all"||cat(r.cap)===filter)).sort((a,b)=>v(b)-v(a));
+ const none=`<div class="empty">${loaded?"Tidak ada sales yang cocok. Ubah kata kunci atau filter.":"Memuat data dari spreadsheet…"}</div>`;
+ T("rows").innerHTML=list.map((r,i)=>`<tr><td>${i+1}</td><td class="n">${av(r.name,"sm")}${esc(r.name)}</td><td>${id(r.mtd)}</td><td>${bd(r.cap)}</td><td>${id(r.ly)}</td><td>${gr(r.growth)}</td><td>${id(r.prot)}</td><td>${bd(r.pp)}</td><td>${id(r.nm)}</td><td>${r.upt==null?"–":Math.round(r.upt)}</td><td>${bd(r.uc)}</td></tr>`).join("")||`<tr><td colspan="11">${none}</td></tr>`;
+ T("cards").innerHTML=list.map(r=>`<div class="card"><div class="h">${av(r.name,"sm")}${esc(r.name)}</div><dl><dt>MTD</dt><dd>${rp(r.mtd)}</dd><dt>Capaian</dt><dd>${bd(r.cap)}</dd><dt>Growth</dt><dd>${gr(r.growth)}</dd><dt>% Proteksi</dt><dd>${pc(r.pp)}</dd><dt>New member</dt><dd>${id(r.nm)}</dd><dt>UPT</dt><dd>${r.upt==null?"–":Math.round(r.upt)} (${pc(r.uc)})</dd></dl></div>`).join("")||none;
+}
+function setView(v){T("tableBox").style.display=v==="T"?"":"none";T("cards").classList.toggle("on",v==="K");T("vT").setAttribute("aria-pressed",v==="T");T("vK").setAttribute("aria-pressed",v==="K")}
+T("vT").onclick=()=>setView("T");T("vK").onclick=()=>setView("K");
+T("q").oninput=draw;T("sort").onchange=draw;
+T("theme").onclick=()=>{const r=document.documentElement;const d=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;r.dataset.theme=d?"light":"dark"};
+
+// --- Sinkronisasi real time
+function err(m){const e=T("err");e.hidden=!m;e.textContent=m||""}
+async function load(){
+ const b=T("reload");b.disabled=true;
+ try{
+  const res=await fetch(SRC+"&_="+Date.now(),{cache:"no-store"});
+  if(!res.ok)throw new Error("HTTP "+res.status);
+  const t=await res.text();
+  if(t.trim().startsWith("<"))throw new Error("spreadsheet belum dibagikan");
+  const p=parse(csv(t));rows=p.rows;sum=p.sum;loaded=true;err("");renderTop();draw();
+  T("stat").textContent="Diperbarui "+new Date().toLocaleTimeString("id-ID")+", otomatis tiap "+REFRESH_MS/1000+" detik";
+ }catch(e){err("Gagal memuat spreadsheet ("+e.message+"). Cek bahwa sheet dibagikan ke \"Siapa saja yang memiliki link\" dan buka file ini lewat browser, bukan di dalam claude.ai.");loaded=true;draw()}
+ finally{b.disabled=false}
+}
+T("reload").onclick=load;
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()});
+drawChips();draw();load();setInterval(load,REFRESH_MS);
+</script>
+</body>
+</html>
