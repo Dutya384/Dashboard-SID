@@ -77,6 +77,8 @@ tr:last-child td{border-bottom:0}
 .cards{display:none;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
 .cards.on{display:grid}
 .card{border-radius:18px;padding:16px 14px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
+.tg{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:6px;font-size:10px;font-weight:700;background:var(--soft);color:var(--mute);border:1px solid var(--cb);text-transform:none}
+.card .tg{margin-left:0}
 .card .cn{font-weight:800;font-size:13px;text-transform:uppercase}
 .card dl{margin:8px 0 0;width:100%;display:grid;grid-template-columns:1fr auto;gap:5px 8px;font-size:12px;text-align:left}
 .card dt{color:var(--mute)}.card dd{margin:0;text-align:right;font-weight:600}
@@ -128,6 +130,7 @@ tr:last-child td{border-bottom:0}
 </section>
 
 <div class="tools"><div class="seg"><button id="vT" aria-pressed="false">Tabel</button><button id="vK" aria-pressed="true">Kartu</button></div></div>
+<div class="chips" id="jabs" aria-label="Filter jabatan"></div>
 <div class="chips" id="chips"></div>
 
 <div class="scroll" id="tableBox" style="display:none">
@@ -227,10 +230,10 @@ function compute(from,to){
  for(const t of txLY){if(t.d<lf||t.d>lt)continue;L.set(t.nik,(L.get(t.nik)||0)+t.tot)}
  let total=0,sheetTotal=0;const out=[];
  for(const p of roster){const a=A.get(p.nik),v=a?a.v:0;total+=v;sheetTotal+=p.sv;
-  if(p.jab!=="ADVISOR"||!(v>0))continue;
+  if(!(v>0))continue;
   const b=tg.by[p.jab],tv=b&&tg.sales?tg.sales*b.sh/b.q*por:null,tp=b&&tg.prot?tg.prot*b.sh/b.q*por:null;
   const trx=a.rec.size,upt=trx?a.q/trx:null,ly=L.get(p.nik)||0;
-  out.push({nik:p.nik,name:p.name,mtd:v,target:tv,cap:tv?v/tv*100:null,upt,uc:upt!=null?upt/tg.upt*100:null,trx,qty:a.q,sku:a.sku.size,prot:a.pr,tprot:tp,pp:tp?a.pr/tp*100:null,ly:ly>0?ly:null,growth:ly>0?(v/ly-1)*100:null})}
+  out.push({nik:p.nik,name:p.name,jab:p.jab,mtd:v,target:tv,cap:tv?v/tv*100:null,upt,uc:upt!=null?upt/tg.upt*100:null,trx,qty:a.q,sku:a.sku.size,prot:a.pr,tprot:tp,pp:tp?a.pr/tp*100:null,ly:ly>0?ly:null,growth:ly>0?(v/ly-1)*100:null})}
  return{rows:out,total,sheetTotal,por}}
 async function getCsv(sheet,range,label){
  let res;try{res=await fetch(gv(sheet,range)+"&_="+Date.now(),{cache:"no-store"})}catch(e){throw new Error(label+": gagal terhubung")}
@@ -277,27 +280,34 @@ function drawMenu(){T("menu").innerHTML=Object.keys(MENUS).map(k=>`<button data-
 function setMenu(m){menu=m;drawMenu();renderTop();draw();try{history.replaceState(null,"","#"+m)}catch(e){}}
 T("menu").onclick=e=>{const b=e.target.closest("button");if(b)setMenu(b.dataset.m)};
 addEventListener("hashchange",()=>{const m=location.hash.slice(1);if(m in MENUS&&m!==menu)setMenu(m)});
+const JABS=[["all","Semua"],["ADVISOR","Advisor"],["SUPERVISOR","Supervisor"],["CASHIER","Kasir"],["CS","CS"]];
+const JL={ADVISOR:"Advisor",SUPERVISOR:"Supervisor",CASHIER:"Kasir",CS:"CS"};
+let jabF="all";
+const vis=()=>jabF==="all"?rows:rows.filter(r=>r.jab===jabF);
+const tag=r=>r.jab?`<span class="tg">${JL[r.jab]||r.jab}</span>`:"";
+function drawJabs(){T("jabs").innerHTML=JABS.filter(j=>j[0]==="all"||rows.some(r=>r.jab===j[0])).map(j=>`<button class="chip" data-j="${j[0]}" aria-pressed="${jabF===j[0]}">${j[1]} (${j[0]==="all"?rows.length:rows.filter(r=>r.jab===j[0]).length})</button>`).join("")}
+T("jabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;jabF=b.dataset.j;drawJabs();renderTop();draw()};
 function renderTop(){
- const M=MENUS[menu],by=[...rows].sort((a,b)=>b.mtd-a.mtd),sm=f=>rows.reduce((s,r)=>s+(r[f]||0),0);
+ const V=vis(),M=MENUS[menu],by=[...V].sort((a,b)=>b.mtd-a.mtd),sm=f=>V.reduce((s,r)=>s+(r[f]||0),0);
  T("per").textContent="Periode "+(sum.periode||"");
- T("kTotal").textContent=rp(sum.total??sm("mtd"));
- T("kHit").textContent=rows.filter(r=>r.cap>=100).length+" dari "+rows.length;
+ T("kTotal").textContent=rp(jabF==="all"?(sum.total??sm("mtd")):sm("mtd"));
+ T("kHit").textContent=V.filter(r=>r.cap>=100).length+" dari "+V.length;
  const tp=sm("tprot");T("kProt").textContent=sm("prot")+(tp?` (${pc(sm("prot")/tp*100)})`:"");
  const trx=sm("trx"),u=trx?sm("qty")/trx:null;
  T("kTrx").textContent=id(trx);
  T("kUpt").textContent=u==null?"–":`${Math.round(u)} (${pc(u/4*100)})`;
  T("kTop").textContent=rp(by.slice(0,15).reduce((s,r)=>s+r.mtd,0));
  T("bestTitle").textContent=M.title;T("bestDesc").textContent=M.desc;
- const b=rows.filter(r=>r[M.sort]!=null).sort((a,b)=>b[M.sort]-a[M.sort]).slice(0,5);
+ const b=V.filter(r=>r[M.sort]!=null).sort((a,b)=>b[M.sort]-a[M.sort]).slice(0,5);
  T("podium").innerHTML=b.map((r,i)=>{const x=M.best(r);return `<div class="pc"><span class="rk">#${i+1}</span>${av(r.name,"lg")}<span class="nm">${esc(r.name)}</span><span class="val">${x.v}</span><span class="badge c-${cat(x.b)}">${pc(x.b)}</span></div>`}).join("")||"<div>Belum ada data untuk menu ini.</div>";
 }
 function draw(){
  const M=MENUS[menu],key=M.sort,v=r=>r[key]==null?-1e12:r[key];
- const list=rows.filter(r=>filter==="all"||cat(M.pct(r))===filter).sort((a,b)=>v(b)-v(a));
+ const list=vis().filter(r=>filter==="all"||cat(M.pct(r))===filter).sort((a,b)=>v(b)-v(a));
  const none=`<div class="empty">${loaded?"Tidak ada sales pada filter ini.":"Memuat data dari spreadsheet…"}</div>`;
  T("head").innerHTML="<tr><th>No</th><th>Nama</th>"+M.cols.map(c=>`<th>${c[0]}</th>`).join("")+"</tr>";
- T("rows").innerHTML=list.map((r,i)=>`<tr><td>${i+1}</td><td class="n">${av(r.name,"sm")}${esc(r.name)}</td>${M.cols.map(c=>`<td>${c[1](r)}</td>`).join("")}</tr>`).join("")||`<tr><td colspan="${M.cols.length+2}">${none}</td></tr>`;
- T("cards").innerHTML=list.map(r=>`<div class="card">${av(r.name,"xl")}<div class="cn">${esc(r.name)}</div>${bd(M.pct(r))}<dl>${M.cols.map(c=>`<dt>${c[0]}</dt><dd>${c[1](r)}</dd>`).join("")}</dl>${upBtn(r)}</div>`).join("")||none;
+ T("rows").innerHTML=list.map((r,i)=>`<tr><td>${i+1}</td><td class="n">${av(r.name,"sm")}${esc(r.name)}${tag(r)}</td>${M.cols.map(c=>`<td>${c[1](r)}</td>`).join("")}</tr>`).join("")||`<tr><td colspan="${M.cols.length+2}">${none}</td></tr>`;
+ T("cards").innerHTML=list.map(r=>`<div class="card">${av(r.name,"xl")}<div class="cn">${esc(r.name)}</div>${tag(r)}${bd(M.pct(r))}<dl>${M.cols.map(c=>`<dt>${c[0]}</dt><dd>${c[1](r)}</dd>`).join("")}</dl>${upBtn(r)}</div>`).join("")||none;
 }
 function setView(v){T("tableBox").style.display=v==="T"?"":"none";T("cards").classList.toggle("on",v==="K");T("vT").setAttribute("aria-pressed",v==="T");T("vK").setAttribute("aria-pressed",v==="K")}
 T("vT").onclick=()=>setView("T");T("vK").onclick=()=>setView("K");
@@ -307,13 +317,13 @@ T("vT").onclick=()=>setView("T");T("vK").onclick=()=>setView("K");
 function err(m){const e=T("err");e.hidden=!m;e.textContent=m||""}
 // Data cadangan (snapshot, periode 01-30 Nov 2026): dipakai hanya jika sambungan ke spreadsheet gagal
 const FALLBACK=[["WIDA WIDIANINGSIH",154918392,3.27,203,21,664,112253062],["INDRA MAULANA YUSUF",120569406,3.83,157,16,602,112589809],["PRIATNA",110401866,1.87,490,4,914,128363357],["RULI SAPARINDA",140054474,3.15,172,14,542,133502139],["PIRMAN GUMELAR",139211333,3.43,186,12,638,132360593],["IKSAN FARUQ",9913419,1.81,21,2,38,0],["DEDE HERI HERDIANA",120343414,3.51,152,13,534,116504817],["RADEN RAYNA MEIDINI",18713790,3.06,35,0,107,0],["AJI ALAMANDA",93814420,3.37,153,11,515,0],["PEBIYANTI",96806063,3.05,228,10,696,137487348],["RISNA SULASTRI",107204827,2.39,236,9,564,13292608],["HAMDAN NUGRAHA",131985017,3.54,136,14,482,108045178],["WILDAN SAHIK BAHTIAR",9722180,1.82,34,0,62,0],["MUHAMAD SAMSUL MUARIP",130751659,3.29,231,15,759,100992762],["SEPTIAN NUGRAHA",110614919,2.74,203,18,557,133435943],["ARIF RAHMAT FAUZI",109877014,3.05,144,17,439,97991131],["RAHMAN WARDIMAN",117890246,1.9,455,4,866,129199423],["MUHAMMAD ILHAM MAULANA",133855880,4.96,156,21,774,114143452],["AEP SAEPUDIN",122337638,3.83,123,11,471,134707452],["CECEP TEGUH FAJAR SIDIQ",120108251,3.15,205,13,645,131979503],["RISMAN IMAN MUTAQIN",102180185,3.36,159,12,535,131803825],["ALISHA SULI OKTAVIANI",12143567,3.0,33,0,99,0],["ROMY GUNAWAN HERMAN",80395464,2.86,154,8,441,135587919],["FAHMI",120138500,3.49,171,24,597,121117681],["YULIA SARI",113192106,2.9,228,13,662,0],["RAMA ADHITYA YULIASWARA",109578337,2.93,156,10,457,88163554]];
-function useFallback(){const T0=138269160,TP=16.6;rows=FALLBACK.map(d=>({name:d[0],mtd:d[1],target:T0,cap:d[1]/T0*100,upt:d[2],uc:d[2]/4*100,trx:d[3],qty:d[5],prot:d[4],tprot:TP,pp:d[4]/TP*100,ly:d[6]>0?d[6]:null,growth:d[6]>0?(d[1]/d[6]-1)*100:null}));sum={periode:"01-Nov-2026 s/d 30-Nov-2026",total:rows.reduce((s,r)=>s+r.mtd,0)+499561103}}
+function useFallback(){const T0=138269160,TP=16.6;rows=FALLBACK.map(d=>({jab:"ADVISOR",name:d[0],mtd:d[1],target:T0,cap:d[1]/T0*100,upt:d[2],uc:d[2]/4*100,trx:d[3],qty:d[5],prot:d[4],tprot:TP,pp:d[4]/TP*100,ly:d[6]>0?d[6]:null,growth:d[6]>0?(d[1]/d[6]-1)*100:null}));sum={periode:"01-Nov-2026 s/d 30-Nov-2026",total:rows.reduce((s,r)=>s+r.mtd,0)+499561103}}
 let follow=true;
 function setDefault(){const f=D.sFrom??D.minD,t=D.sTo??D.maxD;T("dFrom").value=iso(f);T("dTo").value=iso(t)}
 function applyRange(){
  const f=fromIso(T("dFrom").value),t=fromIso(T("dTo").value);
  if(f==null||t==null||f>t){err("Rentang tanggal tidak valid: tanggal awal harus sebelum atau sama dengan tanggal akhir.");return}
- err("");const r=compute(f,t);rows=r.rows;sum={periode:fmt(f)+" s/d "+fmt(t),total:r.total};
+ err("");const r=compute(f,t);rows=r.rows;if(jabF!=="all"&&!rows.some(x=>x.jab===jabF))jabF="all";drawJabs();sum={periode:fmt(f)+" s/d "+fmt(t),total:r.total};
  const same=D.sFrom===f&&D.sTo===t,df=Math.abs(r.total-r.sheetTotal);
  T("chk").textContent=same?(df<2?"Total cocok dengan sheet Mtd":"Selisih "+rp(df)+" dari total sheet Mtd"):"Rentang manual";
  renderTop();draw()}
@@ -327,7 +337,7 @@ async function load(){
   applyRange();
   T("stat").textContent="Diperbarui "+new Date().toLocaleTimeString("id-ID")+", otomatis tiap "+REFRESH_MS/1000+" detik";
  }catch(e){err("Gagal memuat spreadsheet ("+e.message+"). Cek bahwa sheet dibagikan ke \"Siapa saja yang memiliki link\" dan buka file ini lewat browser, bukan di dalam claude.ai.");loaded=true;
-  if(!rows.length){useFallback();T("dFrom").disabled=T("dTo").disabled=true;T("chk").textContent="";renderTop();T("stat").textContent="Menampilkan data cadangan (belum tersambung ke spreadsheet)"}draw()}
+  if(!rows.length){useFallback();drawJabs();T("dFrom").disabled=T("dTo").disabled=true;T("chk").textContent="";renderTop();T("stat").textContent="Menampilkan data cadangan (belum tersambung ke spreadsheet)"}draw()}
  finally{b.disabled=false}
 }
 T("dFrom").onchange=T("dTo").onchange=()=>{follow=false;if(D)applyRange()};
@@ -361,7 +371,7 @@ T("mSend").onclick=async()=>{
   PH[nikOf[pk(cur.name)]]={id:j.id,t:j.t};closeModal();renderTop();draw();T("stat").textContent="Foto tersimpan."}
  catch(e){mMsg("Gagal terhubung ke server foto. Coba lagi.",1);T("mSend").disabled=false}};
 T("theme").onclick=()=>{const r=document.documentElement;const d=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;r.dataset.theme=d?"light":"dark"};
-drawMenu();drawChips();draw();load();setInterval(load,REFRESH_MS);
+drawMenu();drawJabs();drawChips();draw();load();setInterval(load,REFRESH_MS);
 </script>
 </body>
 </html>
