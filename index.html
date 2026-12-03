@@ -287,8 +287,8 @@ const MENUS={
   cols:[["Proteksi",r=>id(r.prot)],["Target",r=>r.tprot==null?"–":r.tprot.toFixed(1).replace(".",",")],["% Proteksi",r=>bd(r.pp)+bar(r.pp)]]},
  trx:{label:"Transaksi",sort:"trx",pct:r=>r.cap,title:"Top Transaksi",desc:"Top 5 jumlah transaksi.",best:r=>({v:id(r.trx)+" trx",b:r.cap}),
   cols:[["Trx",r=>id(r.trx)],["QTY",r=>id(r.qty)],["Basket (Rp/Trx)",r=>r.trx?id(r.mtd/r.trx):"–"],["Capaian Value",r=>bd(r.cap)]]},
- dept:{label:"Departemen",dept:true,sort:"kon",pct:r=>r.da,title:"Top Kontribusi SID ke Dept",desc:"Top 5 karyawan dengan kontribusi SID terbesar terhadap departemennya. Pencapaian dept tampil sebagai info.",best:r=>({v:r.dept,b:r.kon,plain:true}),
-  cols:[["Departemen",r=>esc(r.dept)],["Kontribusi SID",r=>`<b>${pc(r.kon)}</b>`],["SID ke Dept (Rp)",r=>id(r.sid)],["Pencapaian Dept",r=>id(r.dach)],["Achv Dept",r=>bd(r.da)+bar(r.da)],["Target Dept",r=>id(r.dtarget)]]},
+ dept:{label:"SID Dept",dept:true,sort:"sid",pct:r=>r.da,title:"Top SID ke Dept",desc:"Top 5 karyawan berdasarkan penjualan SID ke dept (Rp) dan % kontribusinya terhadap dept.",best:r=>({v:rp(r.sid),b:r.kon,plain:true}),
+  cols:[["SID ke Dept (Rp)",r=>`<b>${id(r.sid)}</b>`],["Kontribusi SID",r=>`<b>${pc(r.kon)}</b>`],["Departemen",r=>esc(r.dept)],["Pencapaian Dept",r=>id(r.dach)],["Achv Dept",r=>bd(r.da)+bar(r.da)],["Target Dept",r=>id(r.dtarget)]]},
  growth:{label:"Growth vs LY",sort:"growth",pct:r=>r.cap,title:"Top Growth vs LY",desc:"Top 5 pertumbuhan dibanding tahun lalu (butuh data LY di sheet).",best:r=>({v:gr(r.growth).replace(/<[^>]+>/g,""),b:r.cap}),
   cols:[["Sales LY",r=>id(r.ly)],["MTD Value",r=>id(r.mtd)],["Growth",r=>gr(r.growth)],["Selisih (Rp)",r=>r.ly==null?"–":id(r.mtd-r.ly)]]}
 };
@@ -324,7 +324,7 @@ function renderTop(){
 function draw(){
  const M=MENUS[menu],key=M.sort,v=r=>r[key]==null?-1e12:r[key];
  const q=T("q").value.trim().toLowerCase();
- const list=(M.dept?DR():vis()).filter(r=>(!q||r.name.toLowerCase().includes(q))&&(filter==="all"||cat(M.pct(r))===filter)).sort((a,b)=>v(b)-v(a)||(b.sid||0)-(a.sid||0));
+ const list=(M.dept?DR():vis()).filter(r=>(!q||r.name.toLowerCase().includes(q))&&(filter==="all"||cat(M.pct(r))===filter)).sort((a,b)=>v(b)-v(a)||(b.kon||0)-(a.kon||0)||(b.sid||0)-(a.sid||0));
  const none=`<div class="empty">${loaded?"Tidak ada sales pada filter ini.":"Memuat data dari spreadsheet…"}</div>`;
  T("head").innerHTML="<tr><th>No</th><th>Nama</th>"+M.cols.map(c=>`<th>${c[0]}</th>`).join("")+"</tr>";
  T("rows").innerHTML=list.map((r,i)=>`<tr><td>${i+1}</td><td class="n">${av(r.name,"sm")}${esc(r.name)}${tag(r)}</td>${M.cols.map(c=>`<td>${c[1](r)}</td>`).join("")}</tr>`).join("")||`<tr><td colspan="${M.cols.length+2}">${none}</td></tr>`;
