@@ -57,6 +57,7 @@ h1{margin:0;font-size:24px;font-weight:800;color:var(--accent)}
 .av.lg{width:62px;height:62px;font-size:20px;border:3px solid var(--cb)}
 .av.sm{width:28px;height:28px;font-size:10px}
 .tools{display:flex;gap:8px;margin-top:14px;justify-content:flex-end}
+.tools input{flex:1;min-width:150px;font:inherit;font-size:13px;color:var(--ink);background:var(--card);border:1px solid var(--cb);border-radius:12px;padding:10px 12px;box-shadow:var(--sh);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 .seg{display:flex;gap:6px}
 .seg button{border-radius:12px;padding:9px 16px;font-size:13px;font-weight:600}
 .seg button[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
@@ -129,7 +130,7 @@ tr:last-child td{border-bottom:0}
   <div class="podium" id="podium"></div>
 </section>
 
-<div class="tools"><div class="seg"><button id="vT" aria-pressed="false">Tabel</button><button id="vK" aria-pressed="true">Kartu</button></div></div>
+<div class="tools"><input id="q" type="search" placeholder="Cari nama sales..." aria-label="Cari nama sales"><div class="seg"><button id="vT" aria-pressed="false">Tabel</button><button id="vK" aria-pressed="true">Kartu</button></div></div>
 <div class="chips" id="jabs" aria-label="Filter jabatan"></div>
 <div class="chips" id="chips"></div>
 
@@ -286,8 +287,8 @@ const MENUS={
   cols:[["Proteksi",r=>id(r.prot)],["Target",r=>r.tprot==null?"–":r.tprot.toFixed(1).replace(".",",")],["% Proteksi",r=>bd(r.pp)+bar(r.pp)]]},
  trx:{label:"Transaksi",sort:"trx",pct:r=>r.cap,title:"Top Transaksi",desc:"Top 5 jumlah transaksi.",best:r=>({v:id(r.trx)+" trx",b:r.cap}),
   cols:[["Trx",r=>id(r.trx)],["QTY",r=>id(r.qty)],["Basket (Rp/Trx)",r=>r.trx?id(r.mtd/r.trx):"–"],["Capaian Value",r=>bd(r.cap)]]},
- dept:{label:"Departemen",dept:true,sort:"da",pct:r=>r.da,title:"Top Pencapaian Dept",desc:"Top 5 departemen. Target dept mengikuti rentang tanggal (prorata).",best:r=>({v:r.dept,b:r.da}),
-  cols:[["Departemen",r=>esc(r.dept)],["Target Dept",r=>id(r.dtarget)],["Pencapaian Dept",r=>id(r.dach)],["Achv Dept",r=>bd(r.da)+bar(r.da)],["SID ke Dept (Rp)",r=>id(r.sid)],["Kontribusi SID",r=>pc(r.kon)]]},
+ dept:{label:"Departemen",dept:true,sort:"kon",pct:r=>r.da,title:"Top Kontribusi SID ke Dept",desc:"Top 5 karyawan dengan kontribusi SID terbesar terhadap departemennya. Pencapaian dept tampil sebagai info.",best:r=>({v:r.dept,b:r.kon,plain:true}),
+  cols:[["Departemen",r=>esc(r.dept)],["Kontribusi SID",r=>`<b>${pc(r.kon)}</b>`],["SID ke Dept (Rp)",r=>id(r.sid)],["Pencapaian Dept",r=>id(r.dach)],["Achv Dept",r=>bd(r.da)+bar(r.da)],["Target Dept",r=>id(r.dtarget)]]},
  growth:{label:"Growth vs LY",sort:"growth",pct:r=>r.cap,title:"Top Growth vs LY",desc:"Top 5 pertumbuhan dibanding tahun lalu (butuh data LY di sheet).",best:r=>({v:gr(r.growth).replace(/<[^>]+>/g,""),b:r.cap}),
   cols:[["Sales LY",r=>id(r.ly)],["MTD Value",r=>id(r.mtd)],["Growth",r=>gr(r.growth)],["Selisih (Rp)",r=>r.ly==null?"–":id(r.mtd-r.ly)]]}
 };
@@ -317,13 +318,13 @@ function renderTop(){
  T("kTop").textContent=rp(by.slice(0,15).reduce((s,r)=>s+r.mtd,0));
  T("bestTitle").textContent=M.title;T("bestDesc").textContent=M.desc;
  let b=(M.dept?DR():V).filter(r=>r[M.sort]!=null).sort((a,b)=>b[M.sort]-a[M.sort]);
- if(M.dept){const s=new Set();b=b.filter(r=>!s.has(r.dept)&&s.add(r.dept))}
  b=b.slice(0,5);
- T("podium").innerHTML=b.map((r,i)=>{const x=M.best(r);return `<div class="pc"><span class="rk">#${i+1}</span>${av(r.name,"lg")}<span class="nm">${esc(r.name)}</span><span class="val">${x.v}</span><span class="badge c-${cat(x.b)}">${pc(x.b)}</span></div>`}).join("")||"<div>Belum ada data untuk menu ini.</div>";
+ T("podium").innerHTML=b.map((r,i)=>{const x=M.best(r);return `<div class="pc"><span class="rk">#${i+1}</span>${av(r.name,"lg")}<span class="nm">${esc(r.name)}</span><span class="val">${x.v}</span><span class="badge c-${x.plain?"blue":cat(x.b)}">${pc(x.b)}</span></div>`}).join("")||"<div>Belum ada data untuk menu ini.</div>";
 }
 function draw(){
  const M=MENUS[menu],key=M.sort,v=r=>r[key]==null?-1e12:r[key];
- const list=(M.dept?DR():vis()).filter(r=>filter==="all"||cat(M.pct(r))===filter).sort((a,b)=>v(b)-v(a)||(b.sid||0)-(a.sid||0));
+ const q=T("q").value.trim().toLowerCase();
+ const list=(M.dept?DR():vis()).filter(r=>(!q||r.name.toLowerCase().includes(q))&&(filter==="all"||cat(M.pct(r))===filter)).sort((a,b)=>v(b)-v(a)||(b.sid||0)-(a.sid||0));
  const none=`<div class="empty">${loaded?"Tidak ada sales pada filter ini.":"Memuat data dari spreadsheet…"}</div>`;
  T("head").innerHTML="<tr><th>No</th><th>Nama</th>"+M.cols.map(c=>`<th>${c[0]}</th>`).join("")+"</tr>";
  T("rows").innerHTML=list.map((r,i)=>`<tr><td>${i+1}</td><td class="n">${av(r.name,"sm")}${esc(r.name)}${tag(r)}</td>${M.cols.map(c=>`<td>${c[1](r)}</td>`).join("")}</tr>`).join("")||`<tr><td colspan="${M.cols.length+2}">${none}</td></tr>`;
@@ -391,6 +392,7 @@ T("mSend").onclick=async()=>{
   PH[nikOf[pk(cur.name)]]={id:j.id,t:j.t};closeModal();renderTop();draw();T("stat").textContent="Foto tersimpan."}
  catch(e){mMsg("Gagal terhubung ke server foto. Coba lagi.",1);T("mSend").disabled=false}};
 T("theme").onclick=()=>{const r=document.documentElement;const d=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;r.dataset.theme=d?"light":"dark"};
+T("q").oninput=draw;
 drawMenu();drawJabs();drawChips();draw();load();setInterval(load,REFRESH_MS);
 </script>
 </body>
