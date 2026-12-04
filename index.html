@@ -112,7 +112,7 @@ tr:last-child td{border-bottom:0}
 <section class="range">
   <label>Dari tanggal<input type="date" id="dFrom" disabled></label>
   <label>Sampai tanggal<input type="date" id="dTo" disabled></label>
-  <button class="pill" id="dReset">Ikuti periode sheet</button>
+  <button class="pill" id="dReset">MTD sampai data terakhir</button>
   <span class="sub" id="chk"></span>
 </section>
 <section class="kpis">
@@ -212,10 +212,10 @@ function parseTx(R){const o=[];
  return o}
 // Tab Mtd (A7:L200): A NIK, B nama, C dept, D jabatan, L value menurut sheet
 const JAB=new Set(["SUPERVISOR","ADVISOR","CASHIER","CS"]);
-function parseRoster(R,svi){const m=[];
+function parseRoster(R,svi,pi){const m=[];
  for(const r of R){const j=nz(r[3]).toUpperCase(),nik=nz(r[0]).replace(/\D/g,"");
   if(!nik||!JAB.has(j)||m.some(x=>x.nik===nik))continue;
-  m.push({nik,name:nz(r[1]),jab:j,sv:num(r[svi])||0})}
+  m.push({nik,name:nz(r[1]),jab:j,sv:num(r[svi])||0,tv:num(r[4]),tp:pi>=0?num(r[pi]):null})}
  return m}
 function porsi(from,to,wt){let all=0,sel=0,cov=true;
  for(const k in wt)all+=wt[k];
@@ -244,8 +244,7 @@ function compute(from,to){
  const lf=addYears(from,-1),lt=addYears(to,-1);
  for(const t of txLY){if(t.d<lf||t.d>lt||!t.nik)continue;L.set(t.nik,(L.get(t.nik)||0)+t.tot)}
  let total=0,sheetTotal=0;const out=[];
- for(const p of roster){const a=A.get(p.nik),v=a?a.v:0;total+=v;sheetTotal+=p.sv;
-  if(!(v>0))continue;
+ for(const p of roster){const a=A.get(p.nik)||{v:0,q:0,rec:new Set(),sku:new Set(),pr:0},v=a.v;total+=v;sheetTotal+=p.sv;
   const b=tg.by[p.jab],tv=b&&b.sid?b.sid*por:null,tp=b&&b.prot!=null?b.prot*por:null;
   const trx=a.rec.size,upt=trx?a.q/trx:null,ly=L.get(p.nik)||0;
   out.push({nik:p.nik,name:p.name,jab:p.jab,mtd:v,target:tv,cap:tv?v/tv*100:null,upt,uc:upt!=null?upt/tg.upt*100:null,trx,qty:a.q,sku:a.sku.size,prot:a.pr,tprot:tp,pp:tp?a.pr/tp*100:null,ly:ly>0?ly:null,growth:ly>0?(v/ly-1)*100:null})}
@@ -260,21 +259,25 @@ function parseWeights(R){const m=[];let dmy=false,mdy=false;
  const wt={};for(const [a,b,y,w] of m){if(w==null)continue;wt[mdy&&!dmy?day(y,a,b):day(y,b,a)]=w/100}
  return wt}
 async function loadAll(){
+ const warn=[],S=async p=>{try{return await p}catch(e){warn.push(e.message);return null}};
  const [mt,hd,pr,t2,t3,cp,ly,dp]=await Promise.all([
-  getCsv("Mtd","A7:L200","Mtd"),getCsv("Mtd","A6:Z6","Header Mtd"),getCsv("Mtd","B4:D4","Periode"),
-  getCsv("TARGET","A38:H60","Target jabatan"),getCsv("TARGET","A7:B40","Target harian"),
-  getCsv("Copas SID","A5:L30000","Copas SID"),getCsv("SID LY","A5:L30000","SID LY"),getCsv("Mtd","A52:J110","Departemen")]);
- const hh=(hd[0]||[]).map(c=>nz(c).toLowerCase()),vi=[];hh.forEach((c,i)=>{if(c.startsWith("value"))vi.push(i)});
- const ui=hh.findIndex(c=>c==="upt");
- const roster=parseRoster(mt,vi[1]??9);if(!roster.length)throw new Error("daftar karyawan di tab Mtd tidak terbaca");
+  getCsv("Mtd","A7:L200","Mtd"),S(getCsv("Mtd","A6:Z6","Header Mtd")),S(getCsv("Mtd","B4:D4","Periode")),
+  S(getCsv("TARGET","A38:H60","Target jabatan")),S(getCsv("TARGET","A7:B40","Target harian")),
+  getCsv("Copas SID","A5:L30000","Copas SID"),S(getCsv("SID LY","A5:L30000","SID LY")),S(getCsv("Mtd","A52:J110","Departemen"))]);
+ const hh=((hd||[[]])[0]||[]).map(c=>nz(c).toLowerCase()),vi=[];hh.forEach((c,i)=>{if(c.startsWith("value"))vi.push(i)});
+ const ui=hh.findIndex(c=>c==="upt"),pi=hh.findIndex(c=>c==="proteksi");
+ const roster=parseRoster(mt,vi[1]??9,pi);if(!roster.length)throw new Error("daftar karyawan di tab Mtd tidak terbaca");
  const adv=mt.find(r=>nz(r[3]).toUpperCase()==="ADVISOR"),tg={upt:(adv&&ui>=0?num(adv[ui]):null)||4,by:{}};
- const hi=t2.findIndex(r=>nz(r[0]).toLowerCase()==="jabatan");
- if(hi>=0)for(let i=hi+1;i<t2.length;i++){const j=nz(t2[i][0]).toUpperCase();if(!j||j==="TOTAL")break;tg.by[j]={sid:num(t2[i][2]),trx:num(t2[i][3]),prot:num(t2[i][5])}}
- if(!Object.keys(tg.by).length)throw new Error("tabel target per jabatan tidak terbaca di tab TARGET");
- const wt=parseWeights(t3),pc0=pr[0]||[];
+ const T2=t2||[],hi=T2.findIndex(r=>nz(r[0]).toLowerCase()==="jabatan");
+ if(hi>=0)for(let i=hi+1;i<T2.length;i++){const j=nz(T2[i][0]).toUpperCase();if(!j||j==="TOTAL")break;tg.by[j]={sid:num(T2[i][2]),trx:num(T2[i][3]),prot:num(T2[i][5])}}
+ const wt=parseWeights(t3||[]),pc0=(pr&&pr[0])||[];
+ if(!Object.values(tg.by).some(b=>b.sid)){ // cadangan: turunkan target per orang dari kolom target tab Mtd
+  const f0=pdate(pc0[0]),t0=pdate(pc0[2]),ps=f0!=null&&t0!=null?porsi(f0,t0,wt):0;
+  if(ps>0)for(const p of roster){if(p.tv>0&&!(tg.by[p.jab]&&tg.by[p.jab].sid))tg.by[p.jab]={sid:p.tv/ps,trx:null,prot:p.tp!=null?p.tp/ps:null}}}
+ if(!Object.values(tg.by).some(b=>b.sid))warn.push("target per jabatan tidak terbaca");
  const tx=parseTx(cp);if(!tx.length)throw new Error("data transaksi di tab Copas SID tidak terbaca");
  let minD=1e9,maxD=0;for(const t of tx){if(t.d<minD)minD=t.d;if(t.d>maxD)maxD=t.d}
- return{roster,sFrom:pdate(pc0[0]),sTo:pdate(pc0[2]),tg,wt,tx,txLY:parseTx(ly),dg:parseDept(dp),minD,maxD}}
+ return{roster,sFrom:pdate(pc0[0]),sTo:pdate(pc0[2]),tg,wt,tx,txLY:parseTx(ly||[]),dg:parseDept(dp||[]),minD,maxD,warn}}
 // ==/DATA==
 
 // --- Tampilan
@@ -318,14 +321,14 @@ function renderTop(){
  const V=vis(),M=MENUS[menu],by=[...V].sort((a,b)=>b.mtd-a.mtd),sm=f=>V.reduce((s,r)=>s+(r[f]||0),0);
  T("per").textContent="Periode "+(sum.periode||"");
  T("kTotal").textContent=rp(jabF==="all"?(sum.total??sm("mtd")):sm("mtd"));
- T("kHit").textContent=V.filter(r=>r.cap>=100).length+" dari "+V.length;
+ T("kHit").textContent=V.filter(r=>r.cap>=100).length+" dari "+(V.filter(r=>r.target!=null).length||V.length);
  const tp=sm("tprot");T("kProt").textContent=sm("prot")+(tp?` (${pc(sm("prot")/tp*100)})`:"");
  const trx=sm("trx"),u=trx?sm("qty")/trx:null;
  T("kTrx").textContent=id(trx);
  T("kUpt").textContent=u==null?"–":`${Math.round(u)} (${pc(u/4*100)})`;
  T("kTop").textContent=rp(by.slice(0,15).reduce((s,r)=>s+r.mtd,0));
  T("bestTitle").textContent=M.title;T("bestDesc").textContent=M.desc;
- let b=(M.dept?DR():V).filter(r=>r[M.sort]!=null).sort((a,b)=>b[M.sort]-a[M.sort]);
+ let b=(M.dept?DR():V).filter(r=>r[M.sort]!=null&&(M.dept||r.mtd>0)).sort((a,b)=>b[M.sort]-a[M.sort]);
  b=b.slice(0,5);
  T("podium").innerHTML=b.map((r,i)=>{const x=M.best(r);return `<div class="pc"><span class="rk">#${i+1}</span>${av(r.name,"lg")}<span class="nm">${esc(r.name)}</span><span class="val">${x.v}</span><span class="badge c-${x.plain?"blue":cat(x.b)}">${pc(x.b)}</span></div>`}).join("")||"<div>Belum ada data untuk menu ini.</div>";
 }
@@ -333,7 +336,7 @@ function draw(){
  const M=MENUS[menu],key=M.sort,v=r=>r[key]==null?-1e12:r[key];
  const q=T("q").value.trim().toLowerCase();
  const list=(M.dept?DR():vis()).filter(r=>(!q||r.name.toLowerCase().includes(q))&&(filter==="all"||cat(M.pct(r))===filter)).sort((a,b)=>v(b)-v(a)||(b.kon||0)-(a.kon||0)||(b.sid||0)-(a.sid||0));
- const none=`<div class="empty">${loaded?"Tidak ada sales pada filter ini.":"Memuat data dari spreadsheet…"}</div>`;
+ const none=`<div class="empty">${loaded?(D?"Tidak ada sales pada filter ini.":"Data belum berhasil dimuat. Baca pesan di bagian atas, lalu klik Muat ulang."):"Memuat data dari spreadsheet…"}</div>`;
  T("head").innerHTML="<tr><th>No</th><th>Nama</th>"+M.cols.map(c=>`<th>${c[0]}</th>`).join("")+"</tr>";
  T("rows").innerHTML=list.map((r,i)=>`<tr><td>${i+1}</td><td class="n">${av(r.name,"sm")}${esc(r.name)}${tag(r)}</td>${M.cols.map(c=>`<td>${c[1](r)}</td>`).join("")}</tr>`).join("")||`<tr><td colspan="${M.cols.length+2}">${none}</td></tr>`;
  T("cards").innerHTML=list.map(r=>`<div class="card">${av(r.name,"xl")}<div class="cn">${esc(r.name)}</div>${tag(r)}${bd(M.pct(r))}<dl>${M.cols.map(c=>`<dt>${c[0]}</dt><dd>${c[1](r)}</dd>`).join("")}</dl>${upBtn(r)}</div>`).join("")||none;
@@ -344,17 +347,18 @@ T("vT").onclick=()=>setView("T");T("vK").onclick=()=>setView("K");
 
 // --- Sinkronisasi real time
 function err(m){const e=T("err");e.hidden=!m;e.textContent=m||""}
-// Data cadangan (snapshot, periode 01-30 Nov 2026): dipakai hanya jika sambungan ke spreadsheet gagal
-const FALLBACK=[["WIDA WIDIANINGSIH",154918392,3.27,203,21,664,112253062],["INDRA MAULANA YUSUF",120569406,3.83,157,16,602,112589809],["PRIATNA",110401866,1.87,490,4,914,128363357],["RULI SAPARINDA",140054474,3.15,172,14,542,133502139],["PIRMAN GUMELAR",139211333,3.43,186,12,638,132360593],["IKSAN FARUQ",9913419,1.81,21,2,38,0],["DEDE HERI HERDIANA",120343414,3.51,152,13,534,116504817],["RADEN RAYNA MEIDINI",18713790,3.06,35,0,107,0],["AJI ALAMANDA",93814420,3.37,153,11,515,0],["PEBIYANTI",96806063,3.05,228,10,696,137487348],["RISNA SULASTRI",107204827,2.39,236,9,564,13292608],["HAMDAN NUGRAHA",131985017,3.54,136,14,482,108045178],["WILDAN SAHIK BAHTIAR",9722180,1.82,34,0,62,0],["MUHAMAD SAMSUL MUARIP",130751659,3.29,231,15,759,100992762],["SEPTIAN NUGRAHA",110614919,2.74,203,18,557,133435943],["ARIF RAHMAT FAUZI",109877014,3.05,144,17,439,97991131],["RAHMAN WARDIMAN",117890246,1.9,455,4,866,129199423],["MUHAMMAD ILHAM MAULANA",133855880,4.96,156,21,774,114143452],["AEP SAEPUDIN",122337638,3.83,123,11,471,134707452],["CECEP TEGUH FAJAR SIDIQ",120108251,3.15,205,13,645,131979503],["RISMAN IMAN MUTAQIN",102180185,3.36,159,12,535,131803825],["ALISHA SULI OKTAVIANI",12143567,3.0,33,0,99,0],["ROMY GUNAWAN HERMAN",80395464,2.86,154,8,441,135587919],["FAHMI",120138500,3.49,171,24,597,121117681],["YULIA SARI",113192106,2.9,228,13,662,0],["RAMA ADHITYA YULIASWARA",109578337,2.93,156,10,457,88163554]];
-function useFallback(){const T0=138269160,TP=16.6;deptRows=[];rows=FALLBACK.map(d=>({jab:"ADVISOR",name:d[0],mtd:d[1],target:T0,cap:d[1]/T0*100,upt:d[2],uc:d[2]/4*100,trx:d[3],qty:d[5],prot:d[4],tprot:TP,pp:d[4]/TP*100,ly:d[6]>0?d[6]:null,growth:d[6]>0?(d[1]/d[6]-1)*100:null}));sum={periode:"01-Nov-2026 s/d 30-Nov-2026",total:rows.reduce((s,r)=>s+r.mtd,0)+499561103}}
 let follow=true;
-function setDefault(){const f=D.sFrom??D.minD,t=D.sTo??D.maxD;T("dFrom").value=iso(f);T("dTo").value=iso(t)}
+const VERSION="v6 (Des 2026)";
+function setDefault(){let f=D.sFrom??D.minD,t=D.sTo??D.maxD;
+ const ym=n=>{const d=new Date(n*864e5);return d.getUTCFullYear()*12+d.getUTCMonth()};
+ if(D.sFrom!=null&&D.maxD>t&&ym(D.maxD)===ym(f))t=D.maxD; // MTD sampai tanggal data terakhir
+ T("dFrom").value=iso(f);T("dTo").value=iso(t)}
 function applyRange(){
  const f=fromIso(T("dFrom").value),t=fromIso(T("dTo").value);
  if(f==null||t==null||f>t){err("Rentang tanggal tidak valid: tanggal awal harus sebelum atau sama dengan tanggal akhir.");return}
  err("");const r=compute(f,t);rows=r.rows;deptRows=computeDept(f,t,r.por);if(jabF!=="all"&&!rows.some(x=>x.jab===jabF))jabF="all";drawJabs();sum={periode:fmt(f)+" s/d "+fmt(t),total:r.total};
  const same=D.sFrom===f&&D.sTo===t,df=Math.abs(r.total-r.sheetTotal);
- T("chk").textContent=same?(df<2?"Total cocok dengan sheet Mtd":"Selisih "+rp(df)+" dari total sheet Mtd"):"Rentang manual";
+ T("chk").textContent=same?(df<2?"Total cocok dengan sheet Mtd":"Selisih "+rp(df)+" dari total sheet Mtd"):(t===D.maxD&&f===D.sFrom?"MTD sampai data terakhir ("+fmt(D.maxD)+")":"Rentang manual");
  renderTop();draw()}
 async function load(){
  const b=T("reload");b.disabled=true;
@@ -364,9 +368,10 @@ async function load(){
   T("dFrom").disabled=T("dTo").disabled=false;
   if(follow||!T("dFrom").value)setDefault();
   applyRange();
-  T("stat").textContent="Diperbarui "+new Date().toLocaleTimeString("id-ID")+", otomatis tiap "+REFRESH_MS/1000+" detik";
+  if(D.warn.length)err("Sebagian data tidak terbaca ("+D.warn.join("; ")+"). Target, growth, atau dept bisa kosong.");
+  T("stat").textContent="Diperbarui "+new Date().toLocaleTimeString("id-ID")+", otomatis tiap "+REFRESH_MS/1000+" detik, "+VERSION;
  }catch(e){err("Gagal memuat spreadsheet ("+e.message+"). Cek bahwa sheet dibagikan ke \"Siapa saja yang memiliki link\" dan buka file ini lewat browser, bukan di dalam claude.ai.");loaded=true;
-  if(!rows.length){useFallback();drawJabs();T("dFrom").disabled=T("dTo").disabled=true;T("chk").textContent="";renderTop();T("stat").textContent="Menampilkan data cadangan (belum tersambung ke spreadsheet)"}draw()}
+  rows=[];deptRows=[];D=null;drawJabs();T("dFrom").disabled=T("dTo").disabled=true;T("chk").textContent="";renderTop();T("stat").textContent="Belum tersambung ke spreadsheet, "+VERSION;draw()}
  finally{b.disabled=false}
 }
 T("dFrom").onchange=T("dTo").onchange=()=>{follow=false;if(D)applyRange()};
