@@ -212,10 +212,10 @@ function parseTx(R){const o=[];
  return o}
 // Tab Mtd (A7:L200): A NIK, B nama, C dept, D jabatan, L value menurut sheet
 const JAB=new Set(["SUPERVISOR","ADVISOR","CASHIER","CS"]);
-function parseRoster(R){const m=[];
+function parseRoster(R,svi){const m=[];
  for(const r of R){const j=nz(r[3]).toUpperCase(),nik=nz(r[0]).replace(/\D/g,"");
   if(!nik||!JAB.has(j)||m.some(x=>x.nik===nik))continue;
-  m.push({nik,name:nz(r[1]),jab:j,sv:num(r[11])||0})}
+  m.push({nik,name:nz(r[1]),jab:j,sv:num(r[svi])||0})}
  return m}
 function porsi(from,to,wt){let all=0,sel=0,cov=true;
  for(const k in wt)all+=wt[k];
@@ -246,7 +246,7 @@ function compute(from,to){
  let total=0,sheetTotal=0;const out=[];
  for(const p of roster){const a=A.get(p.nik),v=a?a.v:0;total+=v;sheetTotal+=p.sv;
   if(!(v>0))continue;
-  const b=tg.by[p.jab],tv=b&&tg.sales?tg.sales*b.sh/b.q*por:null,tp=b&&tg.prot?tg.prot*b.sh/b.q*por:null;
+  const b=tg.by[p.jab],tv=b&&b.sid?b.sid*por:null,tp=b&&b.prot!=null?b.prot*por:null;
   const trx=a.rec.size,upt=trx?a.q/trx:null,ly=L.get(p.nik)||0;
   out.push({nik:p.nik,name:p.name,jab:p.jab,mtd:v,target:tv,cap:tv?v/tv*100:null,upt,uc:upt!=null?upt/tg.upt*100:null,trx,qty:a.q,sku:a.sku.size,prot:a.pr,tprot:tp,pp:tp?a.pr/tp*100:null,ly:ly>0?ly:null,growth:ly>0?(v/ly-1)*100:null})}
  return{rows:out,total,sheetTotal,por}}
@@ -255,15 +255,23 @@ async function getCsv(sheet,range,label){
  if(!res.ok)throw new Error(label+": HTTP "+res.status);
  const t=await res.text();if(t.trim().startsWith("<"))throw new Error(label+": sheet belum dibagikan");
  return csv(t)}
+function parseWeights(R){const m=[];let dmy=false,mdy=false;
+ for(const r of R){const x=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(nz(r[0]));if(!x)continue;const a=+x[1],b=+x[2];if(a>12)dmy=true;if(b>12)mdy=true;m.push([a,b,+x[3],num(r[1])])}
+ const wt={};for(const [a,b,y,w] of m){if(w==null)continue;wt[mdy&&!dmy?day(y,a,b):day(y,b,a)]=w/100}
+ return wt}
 async function loadAll(){
- const [mt,pr,t1,t2,t3,cp,ly,dp]=await Promise.all([
-  getCsv("Mtd","A7:L200","Mtd"),getCsv("Mtd","B4:D4","Periode"),
-  getCsv("TARGET","C5:H5","Target toko"),getCsv("TARGET","A44:L46","Target jabatan"),getCsv("TARGET","A7:B36","Target harian"),
+ const [mt,hd,pr,t2,t3,cp,ly,dp]=await Promise.all([
+  getCsv("Mtd","A7:L200","Mtd"),getCsv("Mtd","A6:Z6","Header Mtd"),getCsv("Mtd","B4:D4","Periode"),
+  getCsv("TARGET","A38:H60","Target jabatan"),getCsv("TARGET","A7:B40","Target harian"),
   getCsv("Copas SID","A5:L30000","Copas SID"),getCsv("SID LY","A5:L30000","SID LY"),getCsv("Mtd","A52:J110","Departemen")]);
- const roster=parseRoster(mt);if(!roster.length)throw new Error("daftar karyawan di tab Mtd tidak terbaca");
- const pc0=pr[0]||[],s=(t1[0]||[]).map(num),tg={sales:s[0],prot:s[1],trx:s[3],upt:s[5]||4,by:{}};
- t2.forEach(r=>{const j=nz(r[0]).toUpperCase(),q=num(r[1]),sh=num(r[11]);if(j&&q&&sh!=null)tg.by[j]={q,sh:sh/100}});
- const wt={};t3.forEach(r=>{const d=pdate(r[0]),w=num(r[1]);if(d!=null&&w!=null)wt[d]=w/100});
+ const hh=(hd[0]||[]).map(c=>nz(c).toLowerCase()),vi=[];hh.forEach((c,i)=>{if(c.startsWith("value"))vi.push(i)});
+ const ui=hh.findIndex(c=>c==="upt");
+ const roster=parseRoster(mt,vi[1]??9);if(!roster.length)throw new Error("daftar karyawan di tab Mtd tidak terbaca");
+ const adv=mt.find(r=>nz(r[3]).toUpperCase()==="ADVISOR"),tg={upt:(adv&&ui>=0?num(adv[ui]):null)||4,by:{}};
+ const hi=t2.findIndex(r=>nz(r[0]).toLowerCase()==="jabatan");
+ if(hi>=0)for(let i=hi+1;i<t2.length;i++){const j=nz(t2[i][0]).toUpperCase();if(!j||j==="TOTAL")break;tg.by[j]={sid:num(t2[i][2]),trx:num(t2[i][3]),prot:num(t2[i][5])}}
+ if(!Object.keys(tg.by).length)throw new Error("tabel target per jabatan tidak terbaca di tab TARGET");
+ const wt=parseWeights(t3),pc0=pr[0]||[];
  const tx=parseTx(cp);if(!tx.length)throw new Error("data transaksi di tab Copas SID tidak terbaca");
  let minD=1e9,maxD=0;for(const t of tx){if(t.d<minD)minD=t.d;if(t.d>maxD)maxD=t.d}
  return{roster,sFrom:pdate(pc0[0]),sTo:pdate(pc0[2]),tg,wt,tx,txLY:parseTx(ly),dg:parseDept(dp),minD,maxD}}
