@@ -224,7 +224,8 @@ function porsi(from,to,wt){let all=0,sel=0,cov=true;
  const dt=new Date(from*864e5),dim=new Date(Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth()+1,0)).getUTCDate();
  return Math.min(1,(to-from+1)/dim)}
 function parseDept(R){const gs=[],mem=[];let g=null,seen=false;
- for(const r of R){const nik=nz(r[0]).replace(/\D/g,""),name=nz(r[1]),dep=nz(r[2]),c0=nz(r[3]),c=/^[A-Za-z0-9]{1,4}$/.test(c0)?c0:"";
+ const hi=R.findIndex(r=>nz(r[3]).toLowerCase()==="kode dept");if(hi<0)return mem;
+ for(const r of R.slice(hi+1)){const nik=nz(r[0]).replace(/\D/g,""),name=nz(r[1]),dep=nz(r[2]),c0=nz(r[3]),c=/^[A-Za-z0-9]{1,4}$/.test(c0)?c0:"";
   if(dep&&/^[\d.,\s-]+$/.test(dep)){if(seen)break;continue}
   if(!nik&&!name&&!c)continue;
   const t=num(r[4]);
@@ -263,7 +264,7 @@ async function loadAll(){
  const [mt,hd,pr,t2,t3,cp,ly,dp]=await Promise.all([
   getCsv("Mtd","A7:L200","Mtd"),S(getCsv("Mtd","A6:Z6","Header Mtd")),S(getCsv("Mtd","B4:D4","Periode")),
   S(getCsv("TARGET","A38:H60","Target jabatan")),S(getCsv("TARGET","A7:B40","Target harian")),
-  getCsv("Copas SID","A5:L30000","Copas SID"),S(getCsv("SID LY","A5:L30000","SID LY")),S(getCsv("Mtd","A52:J110","Departemen"))]);
+  getCsv("Copas SID","A5:L30000","Copas SID"),S(getCsv("SID LY","A5:L30000","SID LY")),S(getCsv("Mtd","A30:J170","Departemen"))]);
  const hh=((hd||[[]])[0]||[]).map(c=>nz(c).toLowerCase()),vi=[];hh.forEach((c,i)=>{if(c.startsWith("value"))vi.push(i)});
  const ui=hh.findIndex(c=>c==="upt"),pi=hh.findIndex(c=>c==="proteksi");
  const roster=parseRoster(mt,vi[1]??9,pi);if(!roster.length)throw new Error("daftar karyawan di tab Mtd tidak terbaca");
@@ -277,7 +278,8 @@ async function loadAll(){
  if(!Object.values(tg.by).some(b=>b.sid))warn.push("target per jabatan tidak terbaca");
  const tx=parseTx(cp);if(!tx.length)throw new Error("data transaksi di tab Copas SID tidak terbaca");
  let minD=1e9,maxD=0;for(const t of tx){if(t.d<minD)minD=t.d;if(t.d>maxD)maxD=t.d}
- return{roster,sFrom:pdate(pc0[0]),sTo:pdate(pc0[2]),tg,wt,tx,txLY:parseTx(ly||[]),dg:parseDept(dp||[]),minD,maxD,warn}}
+ const dg=parseDept(dp||[]);if(!dg.length)warn.push("blok dept di tab Mtd tidak terbaca");
+ return{roster,sFrom:pdate(pc0[0]),sTo:pdate(pc0[2]),tg,wt,tx,txLY:parseTx(ly||[]),dg,minD,maxD,warn}}
 // ==/DATA==
 
 // --- Tampilan
@@ -336,7 +338,7 @@ function draw(){
  const M=MENUS[menu],key=M.sort,v=r=>r[key]==null?-1e12:r[key];
  const q=T("q").value.trim().toLowerCase();
  const list=(M.dept?DR():vis()).filter(r=>(!q||r.name.toLowerCase().includes(q))&&(filter==="all"||cat(M.pct(r))===filter)).sort((a,b)=>v(b)-v(a)||(b.kon||0)-(a.kon||0)||(b.sid||0)-(a.sid||0));
- const none=`<div class="empty">${loaded?(D?"Tidak ada sales pada filter ini.":"Data belum berhasil dimuat. Baca pesan di bagian atas, lalu klik Muat ulang."):"Memuat data dari spreadsheet…"}</div>`;
+ const none=`<div class="empty">${loaded?(D?(M.dept&&!deptRows.length?"Data dept belum terbaca dari tab Mtd (blok Pencapaian Sales ID terhadap Dept).":"Tidak ada sales pada filter ini."):"Data belum berhasil dimuat. Baca pesan di bagian atas, lalu klik Muat ulang."):"Memuat data dari spreadsheet…"}</div>`;
  T("head").innerHTML="<tr><th>No</th><th>Nama</th>"+M.cols.map(c=>`<th>${c[0]}</th>`).join("")+"</tr>";
  T("rows").innerHTML=list.map((r,i)=>`<tr><td>${i+1}</td><td class="n">${av(r.name,"sm")}${esc(r.name)}${tag(r)}</td>${M.cols.map(c=>`<td>${c[1](r)}</td>`).join("")}</tr>`).join("")||`<tr><td colspan="${M.cols.length+2}">${none}</td></tr>`;
  T("cards").innerHTML=list.map(r=>`<div class="card">${av(r.name,"xl")}<div class="cn">${esc(r.name)}</div>${tag(r)}${bd(M.pct(r))}<dl>${M.cols.map(c=>`<dt>${c[0]}</dt><dd>${c[1](r)}</dd>`).join("")}</dl>${upBtn(r)}</div>`).join("")||none;
