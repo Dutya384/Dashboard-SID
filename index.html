@@ -204,11 +204,12 @@ function recDay(rec){const s=rec.split(".")[2]||"";
  if(/^\d{6}$/.test(s))return day(2000+ +s.slice(0,2),+s.slice(2,4),+s.slice(4,6));
  return null}
 // Tab Copas SID / SID LY: A kode sales, D receipt, E stock code, F nama barang, G dept, H qty, L total
-function parseTx(R){const o=[];
- for(const r of R){const rec=nz(r[3]);if(!/\.\d{6,8}\./.test(rec))continue;
-  let nik=nz(r[0]).replace(/\D/g,"");if(nik==="0")nik="";
-  const d=recDay(rec);if(d==null)continue;const q=num(r[7])||0;
-  o.push({nik,d,rec,dept:nz(r[6]),sku:nz(r[4]),qty:q,tot:num(r[11])||0,pr:(nz(r[6])==="BG"&&/perlindungan/i.test(r[5]||""))?q:0})}
+function parseTx(R){const o=[],RX=/^[A-Za-z0-9]+\.\d+\.\d{6,8}\.\d+/;
+ // Layout otomatis: layout baru (13 kolom, receipt di kolom E, kode sales di B) atau layout lama (receipt di D, kode di A)
+ for(const r of R){const ri=RX.test(nz(r[4]))?4:RX.test(nz(r[3]))?3:-1;if(ri<0)continue;
+  const rec=nz(r[ri]);let nik=nz(r[ri-3]).replace(/\D/g,"");if(nik==="0")nik="";
+  const d=recDay(rec);if(d==null)continue;const q=num(r[ri+4])||0,dept=nz(r[ri+3]);
+  o.push({nik,d,rec,dept,sku:nz(r[ri+1]),qty:q,tot:num(r[ri+8])||0,pr:(dept==="BG"&&/perlindungan/i.test(r[ri+2]||""))?q:0})}
  return o}
 // Tab Mtd (A7:L200): A NIK, B nama, C dept, D jabatan, L value menurut sheet
 const JAB=new Set(["SUPERVISOR","ADVISOR","CASHIER","CS"]);
@@ -264,7 +265,7 @@ async function loadAll(){
  const [mt,hd,pr,t2,t3,cp,ly,dp]=await Promise.all([
   getCsv("Mtd","A7:L200","Mtd"),S(getCsv("Mtd","A6:Z6","Header Mtd")),S(getCsv("Mtd","B4:D4","Periode")),
   S(getCsv("TARGET","A38:H60","Target jabatan")),S(getCsv("TARGET","A7:B40","Target harian")),
-  getCsv("Copas SID","A5:L30000","Copas SID"),S(getCsv("SID LY","A5:L30000","SID LY")),S(getCsv("Mtd","A30:J170","Departemen"))]);
+  getCsv("Copas SID","A5:M30000","Copas SID"),S(getCsv("SID LY","A5:M30000","SID LY")),S(getCsv("Mtd","A30:J170","Departemen"))]);
  const hh=((hd||[[]])[0]||[]).map(c=>nz(c).toLowerCase()),vi=[];hh.forEach((c,i)=>{if(c.startsWith("value"))vi.push(i)});
  const ui=hh.findIndex(c=>c==="upt"),pi=hh.findIndex(c=>c==="proteksi");
  const roster=parseRoster(mt,vi[1]??9,pi);if(!roster.length)throw new Error("daftar karyawan di tab Mtd tidak terbaca");
@@ -350,7 +351,7 @@ T("vT").onclick=()=>setView("T");T("vK").onclick=()=>setView("K");
 // --- Sinkronisasi real time
 function err(m){const e=T("err");e.hidden=!m;e.textContent=m||""}
 let follow=true;
-const VERSION="v6 (Des 2026)";
+const VERSION="v7 (Des 2026)";
 function setDefault(){let f=D.sFrom??D.minD,t=D.sTo??D.maxD;
  const ym=n=>{const d=new Date(n*864e5);return d.getUTCFullYear()*12+d.getUTCMonth()};
  if(D.sFrom!=null&&D.maxD>t&&ym(D.maxD)===ym(f))t=D.maxD; // MTD sampai tanggal data terakhir
